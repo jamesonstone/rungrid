@@ -149,9 +149,11 @@ location and reported, so the same helper script still runs.
 Rungrid never copies or writes environment files for an override. Services that
 run `direnv exec . …` pick up the override checkout's own `.env`/`.envrc`. The
 calling workspace prepares that file (for example with its own `make env`) and
-installs dependencies in the worktree. With Air or another file watcher as the
-service command, edits in the worktree then hot-reload under Rungrid
-supervision.
+installs dependencies in the worktree. An operator who has enabled Kit's
+`direnv-trust.json` policy gets checksum verification before startup hooks or
+override changes run. See [Kit's worktree direnv setup](https://github.com/jamesonstone/kit#trust-a-worktree-direnv-loader).
+With Air or another file watcher as the service command, edits in the worktree
+then hot-reload under Rungrid supervision.
 
 Bring selected feature worktrees up to date, and optionally the default
 branches too. On a TTY, `update` previews and confirms unless `--yes`:

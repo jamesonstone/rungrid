@@ -74,6 +74,11 @@ func Exec(ctx context.Context, runtimeContext Context, serviceName string) error
 	if err != nil {
 		return err
 	}
+	if execution.Override != nil {
+		if err := override.PrepareDirenv(ctx, []override.Entry{*execution.Override}); err != nil {
+			return err
+		}
+	}
 	workingDirectory := execution.WorkingDirectory
 	envList, envMap, err := environment.ResolveEnvironment(ctx, service.Environment, workingDirectory, execution.RepositoryRoot)
 	if err != nil {

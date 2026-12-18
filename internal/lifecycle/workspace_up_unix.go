@@ -14,6 +14,7 @@ import (
 	"github.com/jamesonstone/rungrid/internal/errs"
 	"github.com/jamesonstone/rungrid/internal/generate"
 	"github.com/jamesonstone/rungrid/internal/manifest"
+	"github.com/jamesonstone/rungrid/internal/override"
 	"github.com/jamesonstone/rungrid/internal/planner"
 	"github.com/jamesonstone/rungrid/internal/processcompose"
 	"github.com/jamesonstone/rungrid/internal/serviceexec"
@@ -43,9 +44,26 @@ func upWorkspace(ctx context.Context, loaded *manifest.Loaded, options UpOptions
 	}
 	defer func() { _ = lock.Release() }()
 
+	entries, err := startupOverrideEntries(layout, planned.GenerationID, options)
+	if err != nil {
+		return UpResult{}, err
+	}
+	if err := override.PrepareDirenv(ctx, entries); err != nil {
+		return UpResult{}, err
+	}
+
 	if runtimeState, reused, err := reconcileBeforeUp(ctx, layout, effective, planned); err != nil {
 		return UpResult{}, err
 	} else if reused {
+		if len(entries) == 0 {
+			current, err := override.Load(layout, runtimeState.GenerationID)
+			if err != nil {
+				return UpResult{}, err
+			}
+			if err := override.PrepareDirenv(ctx, override.Sorted(current)); err != nil {
+				return UpResult{}, err
+			}
+		}
 		return finishUp(ctx, layout, effective, runtimeState, options, true)
 	}
 

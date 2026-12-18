@@ -787,6 +787,8 @@ identity mismatch remains a fail-closed conflict.
 `rungrid up`:
 
 1. loads, merges, and validates the complete manifest before external mutation;
+   resolves the requested override checkouts; and preflights any worktree
+   environment enrolled in the operator's Kit trust policy;
 2. acquires the exclusive project lifecycle lock and reconciles the journal
    with exact runtime identity, retiring only a conclusively dead, unchanged
    runtime record whose PID and socket are both absent;
@@ -812,6 +814,13 @@ prerequisites. Any failure or ownership-ending signal after teardown becomes
 required stops the verified partial runtime, attempts every configured
 `after_down` command, and records either `inactive` or `cleanup-required`.
 Prerequisite failure never opens Warp.
+
+With a user-local Kit `direnv-trust.json` policy, Rungrid checks resolved
+repository overrides through `kit config worktree-env` before lifecycle hooks,
+before recording an active override change, and again before an overridden
+service executes. The integration requires a Kit binary that supports the
+command. A mismatched loader blocks startup even if direnv had previously
+allowed it. No policy means no Kit invocation.
 
 ### 9.2 Session ownership
 
