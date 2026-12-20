@@ -82,7 +82,7 @@ func cleanupJournalLocked(ctx context.Context, layout state.Layout, journal *wor
 	}
 
 	var failures []string
-	runtimeState, runtimeExists, err := verifiedJournalRuntime(ctx, layout, journal)
+	runtimeState, runtimeExists, err := verifiedJournalRuntime(ctx, layout, journal, nil)
 	if err != nil {
 		return recordCleanupFailure(layout, journal, err)
 	}
@@ -190,6 +190,7 @@ func verifiedJournalRuntime(
 	ctx context.Context,
 	layout state.Layout,
 	journal *workspace.Journal,
+	beforeRetire func() error,
 ) (supervisor.Runtime, bool, error) {
 	runtimeState, err := supervisor.Read(layout)
 	if errors.Is(err, os.ErrNotExist) {
@@ -213,7 +214,7 @@ func verifiedJournalRuntime(
 		if !runtimeIdentityMatches(*journal.Runtime, runtimeState) {
 			return supervisor.Runtime{}, false, errs.New(errs.ExitConflict, "RG1139", "runtime identity does not match lifecycle journal")
 		}
-		retired, err := supervisor.RetireStaleRuntime(layout, runtimeState)
+		retired, err := supervisor.RetireStaleRuntimeAfterCheck(layout, runtimeState, beforeRetire)
 		if err != nil {
 			return supervisor.Runtime{}, false, err
 		}

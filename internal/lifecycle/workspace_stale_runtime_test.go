@@ -4,6 +4,7 @@ package lifecycle
 
 import (
 	"context"
+	"errors"
 	"os"
 	"path/filepath"
 	"strings"
@@ -53,7 +54,24 @@ func TestReconcileBeforeUpCompletesCleanupAfterRuntimeProcessDies(t *testing.T) 
 		LifecycleSHA256: journal.LifecycleSHA256,
 	}
 
-	_, reused, err := reconcileBeforeUp(context.Background(), layout, loaded, planned)
+	refusal := errors.New("preflight refused fresh checkout")
+	_, _, err = reconcileBeforeUp(t.Context(), layout, loaded, planned, func(reused bool) error {
+		if reused {
+			t.Fatal("stale runtime was treated as reusable")
+		}
+		return refusal
+	})
+	if !errors.Is(err, refusal) {
+		t.Fatalf("expected preflight refusal, got %v", err)
+	}
+	if _, err := os.Lstat(filepath.Join(layout.ProjectDir, "runtime.json")); err != nil {
+		t.Fatalf("refused preflight did not preserve the runtime record: %v", err)
+	}
+	if _, err := os.Stat(filepath.Join(root, "lifecycle-events")); !errors.Is(err, os.ErrNotExist) {
+		t.Fatalf("refused preflight ran cleanup or its marker could not be checked: %v", err)
+	}
+
+	_, reused, err := reconcileBeforeUp(context.Background(), layout, loaded, planned, func(bool) error { return nil })
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -107,7 +125,7 @@ func TestReconcileBeforeUpPreservesDeadRuntimeWithoutJournalIdentity(t *testing.
 		LifecycleSHA256: journal.LifecycleSHA256,
 	}
 
-	_, _, err = reconcileBeforeUp(context.Background(), layout, loaded, planned)
+	_, _, err = reconcileBeforeUp(context.Background(), layout, loaded, planned, func(bool) error { return nil })
 	if err == nil || !strings.Contains(err.Error(), "runtime PID is stale") {
 		t.Fatalf("expected stale runtime conflict, got %v", err)
 	}

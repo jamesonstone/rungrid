@@ -11,6 +11,7 @@ import (
 	"github.com/jamesonstone/rungrid/internal/errs"
 	"github.com/jamesonstone/rungrid/internal/guardstate"
 	"github.com/jamesonstone/rungrid/internal/manifest"
+	"github.com/jamesonstone/rungrid/internal/override"
 	"github.com/jamesonstone/rungrid/internal/processcompose"
 	"github.com/jamesonstone/rungrid/internal/serviceexec"
 	"github.com/jamesonstone/rungrid/internal/state"
@@ -49,6 +50,9 @@ func Start(ctx context.Context, active Active, serviceName string, resetResource
 			return "", err
 		}
 		return "external service is ready; lifecycle remains external", nil
+	}
+	if err := override.PrepareDirenvForServices(ctx, active.Layout, active.Runtime.GenerationID, serviceName); err != nil {
+		return "", err
 	}
 	if err := prepareResourceCircuit(active, serviceName, resetResourceCircuit); err != nil {
 		return "", err

@@ -786,13 +786,16 @@ identity mismatch remains a fail-closed conflict.
 
 `rungrid up`:
 
-1. loads, merges, and validates the complete manifest before external mutation;
-2. acquires the exclusive project lifecycle lock and reconciles the journal
+1. loads, merges, and validates the complete manifest before external mutation,
+   then resolves checkout selectors from `--override` and manifest `worktree`
+   declarations;
+2. acquires the exclusive project lifecycle lock, preflights the effective
+   override set before recovery changes state, and reconciles the journal
    with exact runtime identity, retiring only a conclusively dead, unchanged
    runtime record whose PID and socket are both absent;
 3. finishes any required cleanup before accepting a different generation;
-4. validates `--override` flags and manifest `worktree` declarations, plans and
-   generates, then atomically records `starting` and teardown intent;
+4. generates the runtime, then atomically records `starting` and teardown
+   intent;
 5. runs `before_up` sequentially in manifest order;
 6. starts or safely reuses the detached Process Compose daemon only after every
    prerequisite succeeds; a freshly started runtime first clears stop intents
@@ -812,6 +815,17 @@ prerequisites. Any failure or ownership-ending signal after teardown becomes
 required stops the verified partial runtime, attempts every configured
 `after_down` command, and records either `inactive` or `cleanup-required`.
 Prerequisite failure never opens Warp.
+
+With a user-local Kit `direnv-trust.json` policy, Rungrid checks resolved
+repository overrides through `kit config worktree-env` before lifecycle hooks,
+before recording an active override change, before an operator start or
+maintenance pause, and before overridden service or health commands run.
+On reuse it checks recorded overrides after accounting for explicit flags;
+manifest declarations only seed a fresh runtime. The integration
+requires a Kit binary that supports the command. An enrolled override must
+be a registered linked worktree on a branch. A mismatched loader blocks
+startup even if direnv had previously allowed it. No policy means no Kit
+invocation.
 
 ### 9.2 Session ownership
 

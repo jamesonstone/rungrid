@@ -16,6 +16,12 @@ import (
 // RetireStaleRuntime removes only a verified runtime record whose process and
 // socket are both absent. Callers must hold the project lifecycle lock.
 func RetireStaleRuntime(layout state.Layout, runtimeState Runtime) (bool, error) {
+	return RetireStaleRuntimeAfterCheck(layout, runtimeState, nil)
+}
+
+// RetireStaleRuntimeAfterCheck runs the supplied check before mutating a
+// conclusively stale record. The caller must hold the lifecycle lock.
+func RetireStaleRuntimeAfterCheck(layout state.Layout, runtimeState Runtime, check func() error) (bool, error) {
 	if err := layout.VerifyMarker(); err != nil {
 		return false, err
 	}
@@ -31,6 +37,12 @@ func RetireStaleRuntime(layout state.Layout, runtimeState Runtime) (bool, error)
 	absent, err := socketAbsent(runtimeState.Socket)
 	if err != nil || !absent {
 		return false, err
+	}
+
+	if check != nil {
+		if err := check(); err != nil {
+			return false, err
+		}
 	}
 
 	current, err := Read(layout)

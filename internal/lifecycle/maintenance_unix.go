@@ -89,6 +89,9 @@ func (c *MaintenanceCoordinator) Pause(ctx context.Context, worktreePath string)
 // pauseServices stops the exact services in reverse order, cooperatively
 // pausing tab sessions, and returns the function that restarts them.
 func (c *MaintenanceCoordinator) pauseServices(ctx context.Context, services []*manifest.Service) (maintenance.ResumeFunc, error) {
+	if err := override.PrepareDirenvForServices(ctx, c.active.Layout, c.active.Runtime.GenerationID, serviceNames(services)...); err != nil {
+		return nil, err
+	}
 	paused := make([]pausedMaintenanceService, 0, len(services))
 	client := supervisor.Client(c.active.Layout, c.active.Runtime)
 	for index := len(services) - 1; index >= 0; index-- {

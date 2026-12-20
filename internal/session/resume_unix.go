@@ -23,6 +23,9 @@ func startPausedProcess(ctx context.Context, options Options, client processcomp
 	if err := processcompose.WaitSettled(ctx, client, options.Service, options.Manifest.Runtime.ShutdownTimeout.Duration); err != nil {
 		return err
 	}
+	if err := prepareWorktreeEnv(ctx, options); err != nil {
+		return err
+	}
 	return client.Start(ctx, options.Service)
 }
 

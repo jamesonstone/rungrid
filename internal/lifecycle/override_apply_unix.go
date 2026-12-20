@@ -47,6 +47,9 @@ func ApplyOverrides(ctx context.Context, active Active, change OverrideChange) (
 	if err != nil || current.GenerationID != active.Runtime.GenerationID || current.PID != active.Runtime.PID {
 		return override.Report{}, errs.New(errs.ExitConflict, "RG1824", "the runtime changed while waiting for the lifecycle lock; nothing was changed, rerun the command")
 	}
+	if err := override.PrepareDirenv(ctx, override.Entries(change.Set)); err != nil {
+		return override.Report{}, err
+	}
 	report, affected, err := recordOverrideChange(active, change)
 	if err != nil {
 		return report, err
@@ -241,4 +244,31 @@ func seedOverrides(layout state.Layout, generationID string, options UpOptions) 
 		entries[entry.Repository] = entry
 	}
 	return override.Save(layout, generationID, entries)
+}
+
+func startupOverrideEntries(layout state.Layout, generationID string, options UpOptions) ([]override.Entry, error) {
+	if options.PreserveOverrides {
+		entries, err := override.Load(layout, generationID)
+		if err != nil || len(entries) > 0 {
+			return override.Sorted(entries), err
+		}
+	}
+	return options.Overrides, nil
+}
+
+// reusedOverrideEntries projects explicit changes onto the recorded set.
+// Manifest declarations only seed fresh runtimes and must not shadow live overrides.
+func reusedOverrideEntries(layout state.Layout, generationID string, changes []override.Planned) ([]override.Entry, error) {
+	entries, err := override.Load(layout, generationID)
+	if err != nil {
+		return nil, err
+	}
+	for _, change := range changes {
+		if change.Clear {
+			delete(entries, change.Entry.Repository)
+		} else {
+			entries[change.Entry.Repository] = change.Entry
+		}
+	}
+	return override.Sorted(entries), nil
 }

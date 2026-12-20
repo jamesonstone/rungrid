@@ -28,8 +28,11 @@ type UpOptions struct {
 	Open             bool
 	Requested        []string
 	// Overrides seed a freshly started runtime. A reused runtime ignores them;
-	// callers apply them through ApplyOverrides instead.
+	// callers apply explicit changes through ApplyOverrides instead.
 	Overrides []override.Entry
+	// ReusedOverrides are the explicit changes to preflight against a reused
+	// runtime's recorded overrides; this does not apply those changes.
+	ReusedOverrides []override.Planned
 	// PreserveOverrides keeps the current generation's overrides when resume
 	// recovers an interrupted runtime instead of starting clean.
 	PreserveOverrides bool
