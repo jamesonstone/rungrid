@@ -11,6 +11,7 @@ import (
 
 	"github.com/jamesonstone/rungrid/internal/errs"
 	"github.com/jamesonstone/rungrid/internal/manifest"
+	"github.com/jamesonstone/rungrid/internal/override"
 	"github.com/jamesonstone/rungrid/internal/processcompose"
 	"github.com/jamesonstone/rungrid/internal/serviceexec"
 	"github.com/jamesonstone/rungrid/internal/state"
@@ -31,6 +32,9 @@ type Options struct {
 func Run(ctx context.Context, options Options) (returnErr error) {
 	service, err := validateSession(ctx, options)
 	if err != nil {
+		return err
+	}
+	if err := prepareWorktreeEnv(ctx, options); err != nil {
 		return err
 	}
 	lock, err := Acquire(options.Layout, options.Runtime.GenerationID, options.Service, options.TabID)
@@ -279,4 +283,8 @@ func requestExpired(request maintenanceRequest) bool {
 
 func ClientFor(options Options) processcompose.Client {
 	return supervisor.Client(options.Layout, options.Runtime)
+}
+
+func prepareWorktreeEnv(ctx context.Context, options Options) error {
+	return override.PrepareDirenvForServices(ctx, options.Layout, options.Runtime.GenerationID, options.Service)
 }

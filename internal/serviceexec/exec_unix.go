@@ -117,6 +117,11 @@ func CheckHealth(ctx context.Context, runtimeContext Context, serviceName string
 	if err != nil {
 		return err
 	}
+	if execution.Override != nil && healthExecutesCode(service) {
+		if err := override.PrepareDirenv(ctx, []override.Entry{*execution.Override}); err != nil {
+			return err
+		}
+	}
 	envList, envMap, err := environment.ResolveEnvironment(ctx, service.Environment, execution.WorkingDirectory, execution.RepositoryRoot)
 	if err != nil {
 		return err
@@ -125,6 +130,20 @@ func CheckHealth(ctx context.Context, runtimeContext Context, serviceName string
 		return runHealthCommand(ctx, execution.Argv(service.Health.Command.Argv), execution.WorkingDirectory, envList, envMap)
 	}
 	return requestHealth(ctx, service.Health.URL, service.Health.Timeout.Duration)
+}
+
+// URL-only probes with dotenv or literal configuration do not run checkout
+// code. Command probes and executable environment providers do.
+func healthExecutesCode(service *manifest.Service) bool {
+	if service.Health.Command != nil {
+		return true
+	}
+	for _, provider := range service.Environment.Providers {
+		if provider.Type == "direnv" || provider.Type == "command" {
+			return true
+		}
+	}
+	return false
 }
 
 func CheckExternal(ctx context.Context, m *manifest.Manifest, root string, service *manifest.Service) error {

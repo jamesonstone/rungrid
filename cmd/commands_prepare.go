@@ -191,7 +191,7 @@ func newUpCommand(opt *options) *cobra.Command {
 			}
 			result, err := lifecycle.Up(ctx, loaded, lifecycle.UpOptions{
 				StateOverride: opt.stateDir, GeneratorVersion: Version, Headless: headless, Open: open, Requested: args,
-				Overrides: override.Entries(seeded),
+				Overrides: override.Entries(seeded), ReusedOverrides: flagged,
 			})
 			if err != nil {
 				return err

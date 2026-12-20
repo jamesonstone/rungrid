@@ -84,6 +84,9 @@ func (c *UpdateCoordinator) Pause(ctx context.Context, name string) (maintenance
 	if !exists {
 		return nil, fmt.Errorf("unknown service %s", name)
 	}
+	if err := override.PrepareDirenvForServices(ctx, c.active.Layout, c.active.Runtime.GenerationID, name); err != nil {
+		return nil, err
+	}
 	restart := serviceRestart{
 		name:         name,
 		process:      supervisor.Client(c.active.Layout, c.active.Runtime),

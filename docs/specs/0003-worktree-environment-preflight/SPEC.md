@@ -31,12 +31,16 @@ Existing workspaces without this policy keep their existing setup.
 
 Invoke Kit once for the resolved repository/checkout pairs before applying
 startup or override changes. Recheck the selected checkout when a service
-launches.
+launches. On reuse, project the explicit flags onto the recorded override set
+instead of checking declarations that only apply to a fresh runtime. Check
+affected overrides before maintenance pauses their services.
 
 ## DECISIONS
 
 Do not put approval checksums in manifests or give Rungrid a second trust
-implementation. The optional Kit user-local policy enables the handoff.
+implementation. The optional Kit user-local policy enables the handoff. Key
+the pair on the Git primary even when the manifest's original checkout is a
+linked worktree.
 
 ## DISCOVERIES
 
@@ -45,17 +49,22 @@ an older runtime and before applying an override that could stop a service.
 
 ## VALIDATION
 
-Lifecycle tests verify that a failed Kit check does not run `before_up` or
-record an override. An isolated workspace using the real Kit and direnv binaries
-rejected changed bytes before its startup hook. Restoring the trusted loader
+Lifecycle tests verify that a failed Kit check does not run `before_up`,
+record an override, retire a stale runtime, stop affected services for
+maintenance, clear an operator stop, acquire a tab session, or execute health
+or service commands. Reuse tests cover a retained override alongside a new
+flag and exclude explicitly cleared overrides from the preflight.
+
+An isolated workspace using real Kit and direnv binaries rejected changed
+bytes before its startup hook. Restoring the trusted loader
 started the fixture service with its activated environment. The fixture then
 shut down through Rungrid.
 
 ## OUTCOME
 
 Rungrid now checks opted-in repository overrides at startup, override change,
-and actual service execution. The trust policy remains user-local and
-optional.
+start, maintenance pause, and actual service execution. The trust policy remains
+user-local and optional.
 
 ## REPOSITORY MEMORY
 

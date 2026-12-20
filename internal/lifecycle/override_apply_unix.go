@@ -255,3 +255,20 @@ func startupOverrideEntries(layout state.Layout, generationID string, options Up
 	}
 	return options.Overrides, nil
 }
+
+// reusedOverrideEntries projects explicit changes onto the recorded set.
+// Manifest declarations only seed fresh runtimes and must not shadow live overrides.
+func reusedOverrideEntries(layout state.Layout, generationID string, changes []override.Planned) ([]override.Entry, error) {
+	entries, err := override.Load(layout, generationID)
+	if err != nil {
+		return nil, err
+	}
+	for _, change := range changes {
+		if change.Clear {
+			delete(entries, change.Entry.Repository)
+		} else {
+			entries[change.Entry.Repository] = change.Entry
+		}
+	}
+	return override.Sorted(entries), nil
+}

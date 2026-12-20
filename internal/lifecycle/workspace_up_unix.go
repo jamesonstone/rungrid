@@ -44,26 +44,32 @@ func upWorkspace(ctx context.Context, loaded *manifest.Loaded, options UpOptions
 	}
 	defer func() { _ = lock.Release() }()
 
-	entries, err := startupOverrideEntries(layout, planned.GenerationID, options)
-	if err != nil {
-		return UpResult{}, err
-	}
-	if err := override.PrepareDirenv(ctx, entries); err != nil {
-		return UpResult{}, err
+	preflightedFresh := false
+	preflight := func(reused bool) error {
+		if reused {
+			entries, err := reusedOverrideEntries(layout, planned.GenerationID, options.ReusedOverrides)
+			if err != nil {
+				return err
+			}
+			return override.PrepareDirenv(ctx, entries)
+		}
+		if preflightedFresh {
+			return nil
+		}
+		entries, err := startupOverrideEntries(layout, planned.GenerationID, options)
+		if err != nil {
+			return err
+		}
+		if err := override.PrepareDirenv(ctx, entries); err != nil {
+			return err
+		}
+		preflightedFresh = true
+		return nil
 	}
 
-	if runtimeState, reused, err := reconcileBeforeUp(ctx, layout, effective, planned); err != nil {
+	if runtimeState, reused, err := reconcileBeforeUp(ctx, layout, effective, planned, preflight); err != nil {
 		return UpResult{}, err
 	} else if reused {
-		if len(entries) == 0 {
-			current, err := override.Load(layout, runtimeState.GenerationID)
-			if err != nil {
-				return UpResult{}, err
-			}
-			if err := override.PrepareDirenv(ctx, override.Sorted(current)); err != nil {
-				return UpResult{}, err
-			}
-		}
 		return finishUp(ctx, layout, effective, runtimeState, options, true)
 	}
 
@@ -130,6 +136,7 @@ func reconcileBeforeUp(
 	layout state.Layout,
 	loaded *manifest.Loaded,
 	planned planner.Plan,
+	preflight func(reused bool) error,
 ) (supervisor.Runtime, bool, error) {
 	journal, exists, err := workspace.ReadJournalIfPresent(layout)
 	if err != nil {
@@ -142,8 +149,11 @@ func reconcileBeforeUp(
 		if filepath.Clean(journal.WorkspaceRoot) != filepath.Clean(loaded.WorkspaceRoot) {
 			return supervisor.Runtime{}, false, errs.New(errs.ExitConflict, "RG1145", "active lifecycle generation belongs to a different resolved workspace root")
 		}
-		runtimeState, active, verifyErr := verifiedJournalRuntime(ctx, layout, &journal)
+		runtimeState, active, verifyErr := verifiedJournalRuntime(ctx, layout, &journal, func() error { return preflight(false) })
 		if verifyErr == nil && active {
+			if err := preflight(true); err != nil {
+				return supervisor.Runtime{}, false, err
+			}
 			return runtimeState, true, nil
 		}
 		if verifyErr != nil {
@@ -151,6 +161,9 @@ func reconcileBeforeUp(
 		}
 	}
 	if exists && (journal.TeardownRequired || journal.State != workspace.StateInactive) {
+		if err := preflight(false); err != nil {
+			return supervisor.Runtime{}, false, err
+		}
 		cleanupContext, cancel := durableCleanupContext(ctx)
 		err := cleanupJournalLocked(cleanupContext, layout, &journal)
 		cancel()
@@ -171,6 +184,9 @@ func reconcileBeforeUp(
 		if len(loaded.Manifest.Lifecycle.BeforeUp) > 0 || len(loaded.Manifest.Lifecycle.AfterDown) > 0 {
 			return supervisor.Runtime{}, false, errs.New(errs.ExitConflict, "RG1143", "verified runtime has no lifecycle journal; run rungrid down before enabling lifecycle hooks")
 		}
+		if err := preflight(true); err != nil {
+			return supervisor.Runtime{}, false, err
+		}
 		journal, _, err := journalFromRuntime(layout)
 		if err != nil {
 			return supervisor.Runtime{}, false, err
@@ -182,7 +198,7 @@ func reconcileBeforeUp(
 	} else if !errors.Is(readErr, os.ErrNotExist) {
 		return supervisor.Runtime{}, false, readErr
 	}
-	return supervisor.Runtime{}, false, nil
+	return supervisor.Runtime{}, false, preflight(false)
 }
 
 func finishUp(
